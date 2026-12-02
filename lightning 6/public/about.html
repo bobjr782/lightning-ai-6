@@ -382,15 +382,15 @@ footer { border-top: 1px solid var(--line); padding: 64px 0 48px; background: va
           <div class="dev-kicker">Experimental project</div>
           <h3 class="serif">Image Forge</h3>
         </div>
-        <span class="dev-status">HSV + Canvas compositor</span>
+        <span class="dev-status">HSV + prompt-aware Canvas</span>
       </div>
-      <p class="dev-description">The browser prototype finds 8–20 reference images, groups colours in HSV, detects edges and connected regions, extracts candidate cut-outs, then arranges up to six cut-outs into a downloadable layered composition. This is a lightweight collage compositor, not semantic scene generation.</p>
+      <p class="dev-description">The browser prototype finds 8–20 reference images, groups colours in HSV, detects edges and connected regions, and extracts candidate cut-outs. It then infers a balanced, landscape, portrait or product layout from the prompt, with a manual override, and arranges up to six cut-outs into a downloadable composition. It remains a lightweight collage compositor, not semantic scene generation.</p>
       <div class="dev-pipeline" aria-label="Image Forge planned workflow">
         <div><b>01</b><span>Find 8–20 reference images</span></div>
         <div><b>02</b><span>Group HSV colours and map strong edges</span></div>
         <div><b>03</b><span>Separate connected subject regions from the background</span></div>
         <div><b>04</b><span>Extract useful regions as transparent cut-outs</span></div>
-        <div><b>05</b><span>Arrange selected cut-outs into one layered composite</span></div>
+        <div><b>05</b><span>Choose a prompt-aware layout and arrange up to six cut-outs</span></div>
         <div><b>06</b><span>Score prompt accuracy and compare alternative layouts (planned)</span></div>
       </div>
       <div class="dev-accuracy-control"><label for="image-forge-accuracy">Accuracy</label><output id="image-forge-accuracy-value" for="image-forge-accuracy">70%</output><input id="image-forge-accuracy" type="range" min="10" max="100" step="5" value="70"><div class="dev-accuracy-help">Planned setting only. The current prototype uses fixed 256px analysis and does not yet use this slider.</div><div class="dev-eta">Planning estimate only; generation time is not measured: <strong id="image-forge-eta">about 1 min 30 sec</strong></div></div>
