@@ -239,13 +239,13 @@
     }
 
     var text = String(prompt || "").toLowerCase();
-    if (/\\b(portrait|headshot|close[- ]?up|face|person|people|character|woman|man|boy|girl)\\b/.test(text)) {
+    if (/\b(portrait|headshot|close[- ]?up|face|person|people|character|woman|man|boy|girl)\b/.test(text)) {
       return { mode: "portrait", reason: "Portrait layout inferred from the prompt." };
     }
-    if (/\\b(product|packshot|catalog|catalogue|product photo|studio product|on white background|isolated object)\\b/.test(text)) {
+    if (/\b(product|packshot|catalog|catalogue|product photo|studio product|on white background|isolated object)\b/.test(text)) {
       return { mode: "product", reason: "Product layout inferred from the prompt." };
     }
-    if (/\\b(landscape|scenery|forest|woods|beach|ocean|underwater|mountain|mountains|cityscape|skyline|desert|valley|waterfall|sunset|sunrise|galaxy|space scene|meadow|field|lake|reef)\\b/.test(text)) {
+    if (/\b(landscape|scenery|forest|woods|beach|ocean|underwater|mountain|mountains|cityscape|skyline|desert|valley|waterfall|sunset|sunrise|galaxy|space scene|meadow|field|lake|reef)\b/.test(text)) {
       return { mode: "landscape", reason: "Landscape layout inferred from the prompt." };
     }
     return { mode: "balanced", reason: "Balanced layout used because the prompt does not specify a scene type." };
