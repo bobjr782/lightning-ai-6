@@ -231,6 +231,26 @@
   }
 
 
+  function inferSceneLayout(prompt, requested) {
+    var chosen = String(requested || "auto").toLowerCase();
+    var allowed = ["balanced", "landscape", "portrait", "product"];
+    if (allowed.indexOf(chosen) >= 0) {
+      return { mode: chosen, reason: "Layout selected manually." };
+    }
+
+    var text = String(prompt || "").toLowerCase();
+    if (/\\b(portrait|headshot|close[- ]?up|face|person|people|character|woman|man|boy|girl)\\b/.test(text)) {
+      return { mode: "portrait", reason: "Portrait layout inferred from the prompt." };
+    }
+    if (/\\b(product|packshot|catalog|catalogue|product photo|studio product|on white background|isolated object)\\b/.test(text)) {
+      return { mode: "product", reason: "Product layout inferred from the prompt." };
+    }
+    if (/\\b(landscape|scenery|forest|woods|beach|ocean|underwater|mountain|mountains|cityscape|skyline|desert|valley|waterfall|sunset|sunrise|galaxy|space scene|meadow|field|lake|reef)\\b/.test(text)) {
+      return { mode: "landscape", reason: "Landscape layout inferred from the prompt." };
+    }
+    return { mode: "balanced", reason: "Balanced layout used because the prompt does not specify a scene type." };
+  }
+
   function composeScene(crops, options) {
     options = options || {};
     if (!Array.isArray(crops) || !crops.length) throw new Error("Analyse at least one reference image before composing");
@@ -239,6 +259,8 @@
     var width = Math.max(256, Math.min(1536, Math.round(Number(options.width) || 1024)));
     var height = Math.max(256, Math.min(1536, Math.round(Number(options.height) || 1024)));
     var maxObjects = Math.max(1, Math.min(8, Math.round(Number(options.maxObjects) || 6)));
+    var layout = inferSceneLayout(options.prompt, options.layout);
+    var shapeTarget = layout.mode === "portrait" ? 0.72 : layout.mode === "landscape" ? 1.65 : 1;
     var candidates = crops.map(function (item, index) {
       var canvas = item && item.canvas;
       if (!canvas || !Number.isFinite(canvas.width) || !Number.isFinite(canvas.height) || canvas.width < 1 || canvas.height < 1) return null;
@@ -249,12 +271,18 @@
       var areaScore = 1 - Math.min(1, Math.abs(area - 0.32) / 0.68);
       var edgeScore = 1 - Math.min(1, Math.abs(edge - 0.18) / 0.82);
       var componentScore = Math.max(0.25, 1 - (components - 1) * 0.12);
+      var baseScore = areaScore * 0.55 + edgeScore * 0.25 + componentScore * 0.2;
+      var ratio = Number.isFinite(stats.aspectRatio) && stats.aspectRatio > 0 ? stats.aspectRatio : canvas.width / canvas.height;
+      var shapeDistance = Math.abs(Math.log(Math.max(0.05, ratio) / shapeTarget));
+      var shapeScore = 1 - Math.min(1, shapeDistance / 1.7);
+      var score = layout.mode === "balanced" ? baseScore : baseScore * 0.82 + shapeScore * 0.18;
       return {
         canvas: canvas,
         stats: stats,
         title: String(item.title || ("Reference " + (index + 1))).slice(0, 180),
         url: String(item.url || ""),
-        score: areaScore * 0.55 + edgeScore * 0.25 + componentScore * 0.2,
+        score: score,
+        aspectRatio: ratio,
         index: index
       };
     }).filter(Boolean);
@@ -297,9 +325,16 @@
       glow.addColorStop(1, "hsla(" + hue + ", 55%, 18%, 0)");
       context.fillStyle = glow;
       context.fillRect(0, 0, width, height);
+      if (layout.mode === "landscape") {
+        var horizon = context.createLinearGradient(0, height * 0.42, 0, height);
+        horizon.addColorStop(0, "rgba(0,0,0,0)");
+        horizon.addColorStop(1, "rgba(0,0,0,0.28)");
+        context.fillStyle = horizon;
+        context.fillRect(0, height * 0.42, width, height * 0.58);
+      }
     }
 
-    var satellites = [
+    var balancedSlots = [
       { x: 0.18, y: 0.31, size: 0.29, angle: -0.10 },
       { x: 0.82, y: 0.30, size: 0.29, angle: 0.10 },
       { x: 0.19, y: 0.80, size: 0.25, angle: 0.07 },
@@ -307,6 +342,30 @@
       { x: 0.50, y: 0.14, size: 0.21, angle: 0.035 },
       { x: 0.08, y: 0.57, size: 0.18, angle: -0.04 },
       { x: 0.92, y: 0.57, size: 0.18, angle: 0.04 }
+    ];
+    var landscapeSlots = [
+      { x: 0.16, y: 0.73, size: 0.24, angle: -0.035 },
+      { x: 0.84, y: 0.73, size: 0.24, angle: 0.035 },
+      { x: 0.34, y: 0.89, size: 0.19, angle: 0.02 },
+      { x: 0.66, y: 0.89, size: 0.19, angle: -0.02 },
+      { x: 0.15, y: 0.38, size: 0.20, angle: -0.025 },
+      { x: 0.85, y: 0.38, size: 0.20, angle: 0.025 },
+      { x: 0.50, y: 0.18, size: 0.18, angle: 0 }
+    ];
+    var portraitSlots = [
+      { x: 0.15, y: 0.54, size: 0.20, angle: -0.04 },
+      { x: 0.85, y: 0.54, size: 0.20, angle: 0.04 },
+      { x: 0.20, y: 0.86, size: 0.18, angle: 0.025 },
+      { x: 0.80, y: 0.86, size: 0.18, angle: -0.025 },
+      { x: 0.50, y: 0.13, size: 0.17, angle: 0 }
+    ];
+    var productSlots = [
+      { x: 0.19, y: 0.80, size: 0.19, angle: 0 },
+      { x: 0.81, y: 0.80, size: 0.19, angle: 0 },
+      { x: 0.19, y: 0.20, size: 0.16, angle: 0 },
+      { x: 0.81, y: 0.20, size: 0.16, angle: 0 },
+      { x: 0.50, y: 0.90, size: 0.15, angle: 0 },
+      { x: 0.50, y: 0.12, size: 0.15, angle: 0 }
     ];
 
     function drawEntry(entry, slot, hero) {
@@ -319,19 +378,38 @@
       context.save();
       context.translate(width * slot.x, height * slot.y);
       context.rotate(slot.angle || 0);
-      context.globalAlpha = hero ? 1 : 0.92;
+      context.globalAlpha = Number.isFinite(slot.opacity) ? slot.opacity : (hero ? 1 : 0.92);
       context.shadowColor = "rgba(0,0,0," + (hero ? "0.42" : "0.30") + ")";
-      context.shadowBlur = hero ? 30 : 18;
-      context.shadowOffsetY = hero ? 16 : 9;
+      context.shadowBlur = slot.shadow === false ? 0 : (hero ? 30 : 18);
+      context.shadowOffsetY = slot.shadow === false ? 0 : (hero ? 16 : 9);
       context.drawImage(source, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
       context.restore();
     }
 
-    // Draw supporting pieces first so the strongest cut-out remains the focal point.
-    for (var i = 1; i < selected.length; i++) {
-      drawEntry(selected[i], satellites[(i - 1) % satellites.length], false);
+    var supporting = selected.slice(1);
+    var slots = balancedSlots;
+    var heroSlot = { x: 0.5, y: 0.57, size: 0.66, angle: 0 };
+    if (layout.mode === "landscape") {
+      slots = landscapeSlots;
+      heroSlot = { x: 0.5, y: 0.67, size: 0.55, angle: 0 };
+      var backdropIndex = supporting.findIndex(function (item) { return item.aspectRatio >= 1.3; });
+      if (backdropIndex >= 0) {
+        var backdrop = supporting.splice(backdropIndex, 1)[0];
+        drawEntry(backdrop, { x: 0.5, y: 0.36, size: 0.64, angle: 0, opacity: 0.58, shadow: false }, false);
+      }
+    } else if (layout.mode === "portrait") {
+      slots = portraitSlots;
+      heroSlot = { x: 0.5, y: 0.55, size: 0.72, angle: 0 };
+    } else if (layout.mode === "product") {
+      slots = productSlots;
+      heroSlot = { x: 0.5, y: 0.50, size: 0.64, angle: 0 };
     }
-    drawEntry(selected[0], { x: 0.5, y: 0.57, size: 0.66, angle: 0 }, true);
+
+    // Supporting objects are placed first so the selected focal cut-out remains clear.
+    supporting.forEach(function (entry, index) {
+      drawEntry(entry, slots[index % slots.length], false);
+    });
+    drawEntry(selected[0], heroSlot, true);
 
     return {
       canvas: output,
@@ -340,17 +418,20 @@
       availableCount: candidates.length,
       selectedCount: selected.length,
       background: options.background === "transparent" ? "transparent" : "gradient",
+      layout: layout.mode,
+      layoutReason: layout.reason,
       selected: selected.map(function (item) {
-        return { title: item.title, url: item.url, score: Math.round(item.score * 100) / 100 };
+        return { title: item.title, url: item.url, score: Math.round(item.score * 100) / 100, aspectRatio: Math.round(item.aspectRatio * 100) / 100 };
       })
     };
   }
 
   global.ImageForgeEngine = Object.freeze({
-    version: "0.3.0-hsv-sobel-canvas",
+    version: "0.4.0-prompt-layout-canvas",
     rgbToHsv: rgbToHsv,
     segmentPixels: segmentPixels,
     analyzeImageElement: analyzeImageElement,
+    inferSceneLayout: inferSceneLayout,
     composeScene: composeScene
   });
 })(window);
