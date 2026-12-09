@@ -120,3 +120,17 @@ test("segments a synthetic coloured subject from a flat HSV background", () => {
   assert.ok(result.stats.foregroundPercent > 10 && result.stats.foregroundPercent < 20);
   assert.equal(result.stats.dominantHue, 0);
 });
+
+
+test("extracts prompt colour hints and ranks matching cut-outs higher", () => {
+  const { engine } = loadEngine();
+  assert.deepEqual(Array.from(engine.inferPromptHues("a crimson fox beside a blue lake")), [0, 215]);
+  const result = engine.composeScene([
+    makeCrop(100, 100, { dominantHue: 220 }),
+    makeCrop(100, 100, { dominantHue: 2 })
+  ], { prompt: "a red subject", maxObjects: 2 });
+  assert.equal(result.promptColourHints.length, 1);
+  assert.equal(result.promptColourHints[0], 0);
+  assert.equal(result.selected[0].colourMatch, 1);
+  assert.ok(result.selected[0].score > result.selected[1].score);
+});
