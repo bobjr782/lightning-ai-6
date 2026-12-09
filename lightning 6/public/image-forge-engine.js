@@ -263,7 +263,7 @@
     ];
     var found = [];
     colours.forEach(function (entry) {
-      if (new RegExp("\\\\b" + entry[0] + "\\\\b").test(text)) found.push(entry[1]);
+      if (new RegExp("\\b" + entry[0] + "\\b").test(text)) found.push(entry[1]);
     });
     return found.filter(function (h, index) { return found.indexOf(h) === index; }).slice(0, 3);
   }
