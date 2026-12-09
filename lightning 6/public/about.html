@@ -726,7 +726,8 @@ document.querySelectorAll("a.app-link").forEach(function (a) {
       compositionUrl=URL.createObjectURL(blob);
       composeImage.src=compositionUrl;composePreview.hidden=false;
       composeDownload.href=compositionUrl;composeDownload.hidden=false;
-      composeStatus.textContent="Composed "+composition.selectedCount+" of "+composition.availableCount+" cut-outs into a "+composition.width+" × "+composition.height+" PNG using "+composition.layout+" layout. "+composition.layoutReason+" This is still a layered visual collage, not semantic scene generation.";
+      const colourNote=composition.promptColourHints&&composition.promptColourHints.length?" Prompt colour cues: "+composition.promptColourHints.join(", ")+"° hue.":" No explicit colour cue was found in the prompt.";
+      composeStatus.textContent="Composed "+composition.selectedCount+" of "+composition.availableCount+" cut-outs into a "+composition.width+" × "+composition.height+" PNG using "+composition.layout+" layout. "+composition.layoutReason+colourNote+" This is still a layered visual collage, not semantic scene generation.";
     }catch(error){
       composeStatus.textContent="Composition failed: "+(error&&error.message?error.message:"Unknown error");
     }finally{
