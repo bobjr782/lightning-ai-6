@@ -251,6 +251,23 @@
     return { mode: "balanced", reason: "Balanced layout used because the prompt does not specify a scene type." };
   }
 
+  function inferPromptHues(prompt) {
+    var text = String(prompt || "").toLowerCase();
+    var colours = [
+      ["red", 0], ["crimson", 0], ["scarlet", 5], ["orange", 30],
+      ["amber", 42], ["gold", 48], ["yellow", 55], ["lime", 85],
+      ["green", 120], ["emerald", 145], ["mint", 155], ["teal", 175],
+      ["cyan", 190], ["turquoise", 180], ["blue", 215], ["navy", 225],
+      ["indigo", 250], ["violet", 270], ["purple", 280],
+      ["magenta", 300], ["pink", 330], ["rose", 345]
+    ];
+    var found = [];
+    colours.forEach(function (entry) {
+      if (new RegExp("\\\\b" + entry[0] + "\\\\b").test(text)) found.push(entry[1]);
+    });
+    return found.filter(function (h, index) { return found.indexOf(h) === index; }).slice(0, 3);
+  }
+
   function composeScene(crops, options) {
     options = options || {};
     if (!Array.isArray(crops) || !crops.length) throw new Error("Analyse at least one reference image before composing");
@@ -260,6 +277,7 @@
     var height = Math.max(256, Math.min(1536, Math.round(Number(options.height) || 1024)));
     var maxObjects = Math.max(1, Math.min(8, Math.round(Number(options.maxObjects) || 6)));
     var layout = inferSceneLayout(options.prompt, options.layout);
+    var promptHues = inferPromptHues(options.prompt);
     var shapeTarget = layout.mode === "portrait" ? 0.72 : layout.mode === "landscape" ? 1.65 : 1;
     var candidates = crops.map(function (item, index) {
       var canvas = item && item.canvas;
@@ -275,13 +293,24 @@
       var ratio = Number.isFinite(stats.aspectRatio) && stats.aspectRatio > 0 ? stats.aspectRatio : canvas.width / canvas.height;
       var shapeDistance = Math.abs(Math.log(Math.max(0.05, ratio) / shapeTarget));
       var shapeScore = 1 - Math.min(1, shapeDistance / 1.7);
-      var score = layout.mode === "balanced" ? baseScore : baseScore * 0.82 + shapeScore * 0.18;
+      var dominantHue = stats.dominantHue === null || stats.dominantHue === undefined ? NaN : Number(stats.dominantHue);
+      var colourScore = 0.5;
+      if (promptHues.length && Number.isFinite(dominantHue)) {
+        var nearestHueDistance = Math.min.apply(null, promptHues.map(function (targetHue) {
+          return circularHueDistance(((dominantHue % 360) + 360) % 360, targetHue);
+        }));
+        colourScore = 1 - Math.min(1, nearestHueDistance / 0.5);
+      }
+      var score = layout.mode === "balanced"
+        ? (baseScore * (promptHues.length ? 0.8 : 1) + (promptHues.length ? colourScore * 0.2 : 0))
+        : baseScore * (promptHues.length ? 0.67 : 0.82) + shapeScore * 0.18 + (promptHues.length ? colourScore * 0.15 : 0);
       return {
         canvas: canvas,
         stats: stats,
         title: String(item.title || ("Reference " + (index + 1))).slice(0, 180),
         url: String(item.url || ""),
         score: score,
+        colourScore: colourScore,
         aspectRatio: ratio,
         index: index
       };
@@ -420,18 +449,20 @@
       background: options.background === "transparent" ? "transparent" : "gradient",
       layout: layout.mode,
       layoutReason: layout.reason,
+      promptColourHints: promptHues,
       selected: selected.map(function (item) {
-        return { title: item.title, url: item.url, score: Math.round(item.score * 100) / 100, aspectRatio: Math.round(item.aspectRatio * 100) / 100 };
+        return { title: item.title, url: item.url, score: Math.round(item.score * 100) / 100, colourMatch: Math.round(item.colourScore * 100) / 100, aspectRatio: Math.round(item.aspectRatio * 100) / 100 };
       })
     };
   }
 
   global.ImageForgeEngine = Object.freeze({
-    version: "0.4.0-prompt-layout-canvas",
+    version: "0.5.0-prompt-colour-ranking",
     rgbToHsv: rgbToHsv,
     segmentPixels: segmentPixels,
     analyzeImageElement: analyzeImageElement,
     inferSceneLayout: inferSceneLayout,
+    inferPromptHues: inferPromptHues,
     composeScene: composeScene
   });
 })(window);
