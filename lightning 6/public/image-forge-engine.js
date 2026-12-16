@@ -1,6 +1,15 @@
 (function (global) {
   "use strict";
 
+  // Guard canvas work against unusually large source images.
+  // This runs after decode, so it limits analysis memory rather than network/decode cost.
+  function validateImageDimensions(width, height) {
+    var w = Number(width), h = Number(height);
+    if (!Number.isFinite(w) || !Number.isFinite(h) || w < 1 || h < 1) return { valid: false, reason: "Image dimensions are invalid" };
+    if (w > 8192 || h > 8192) return { valid: false, reason: "Image exceeds the 8192-pixel side limit" };
+    if (w * h > 16000000) return { valid: false, reason: "Image exceeds the 16-megapixel analysis limit" };
+    return { valid: true, pixels: w * h };
+  }
   function rgbToHsv(r, g, b) {
     r /= 255; g /= 255; b /= 255;
     var max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
@@ -458,6 +467,7 @@
 
   global.ImageForgeEngine = Object.freeze({
     version: "0.5.0-prompt-colour-ranking",
+    validateImageDimensions: validateImageDimensions,
     rgbToHsv: rgbToHsv,
     segmentPixels: segmentPixels,
     analyzeImageElement: analyzeImageElement,
