@@ -636,7 +636,10 @@ document.querySelectorAll("a.app-link").forEach(function (a) {
       image.referrerPolicy="no-referrer";
       image.decoding="async";
       image.onload=function(){
-        if(!image.naturalWidth||!image.naturalHeight)finish(new Error("Image has no usable dimensions"));
+        const dimensions=window.ImageForgeEngine&&window.ImageForgeEngine.validateImageDimensions
+          ?window.ImageForgeEngine.validateImageDimensions(image.naturalWidth,image.naturalHeight)
+          :{valid:image.naturalWidth>0&&image.naturalHeight>0,reason:"Image has no usable dimensions"};
+        if(!dimensions.valid)finish(new Error(dimensions.reason));
         else finish(null);
       };
       image.onerror=function(){finish(new Error("Image host failed to load the file or did not allow CORS"));};
