@@ -466,7 +466,7 @@
   }
 
   global.ImageForgeEngine = Object.freeze({
-    version: "0.5.0-prompt-colour-ranking",
+    version: "0.6.0-image-size-guard",
     validateImageDimensions: validateImageDimensions,
     rgbToHsv: rgbToHsv,
     segmentPixels: segmentPixels,
