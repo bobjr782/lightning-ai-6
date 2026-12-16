@@ -134,3 +134,12 @@ test("extracts prompt colour hints and ranks matching cut-outs higher", () => {
   assert.equal(result.selected[0].colourMatch, 1);
   assert.ok(result.selected[0].score > result.selected[1].score);
 });
+
+test("rejects oversized image dimensions before canvas analysis", () => {
+  const { engine } = loadEngine();
+  assert.equal(engine.validateImageDimensions(4096, 4096).valid, false);
+  assert.equal(engine.validateImageDimensions(4000, 4000).valid, true);
+  assert.equal(engine.validateImageDimensions(9000, 100).valid, false);
+  assert.equal(engine.validateImageDimensions(0, 100).valid, false);
+  assert.equal(engine.validateImageDimensions(NaN, 100).valid, false);
+});
